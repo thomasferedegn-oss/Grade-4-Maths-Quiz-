@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="am" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>የንድፍ (Patterns) ፈጣን ግብረ-መልስ ፈተና</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&display=swap');
+        body {
+            font-family: 'Noto Sans Ethiopic', sans-serif;
+            background-color: #f8fafc;
+        }
+        .question-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 2px solid transparent;
+        }
+        .correct-answer { border-color: #10b981; background-color: #f0fdf4; }
+        .wrong-answer { border-color: #ef4444; background-color: #fef2f2; }
+        
+        .explanation-box {
+            display: none;
+            animation: slideDown 0.4s ease-out forwards;
+        }
+        
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .option-label {
+            transition: all 0.2s;
+            position: relative;
+        }
+        .option-label:hover:not(.disabled) {
+            background-color: #f1f5f9;
+            border-color: #3b82f6;
+        }
+        .option-label.selected-correct {
+            background-color: #10b981 !important;
+            color: white !important;
+            border-color: #059669 !important;
+        }
+        .option-label.selected-wrong {
+            background-color: #ef4444 !important;
+            color: white !important;
+            border-color: #dc2626 !important;
+        }
+        .option-label.missed-correct {
+            border: 2px dashed #10b981 !important;
+            background-color: #ecfdf5;
+        }
+        .disabled { pointer-events: none; opacity: 0.8; }
+        .math-font { font-family: 'Courier New', Courier, monospace; font-weight: bold; color: #1e40af; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-blue-700 to-indigo-800 p-8 text-white text-center">
+            <h1 class="text-3xl font-extrabold mb-2">የንድፍ እና የቀመር ፈጣን ፈተና</h1>
+            <p class="text-blue-100 italic">ወዲያውኑ መልሱን እና ማብራሪያውን ይመልከቱ!</p>
+        </div>
+
+        <div class="p-6">
+            <!-- Student Info Section -->
+            <div id="student-info" class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                <div class="relative">
+                    <label class="block text-sm font-bold text-gray-600 mb-1 ml-1">ሙሉ ስም</label>
+                    <input type="text" id="studentName" placeholder="ስምዎን ያስገቡ..." class="w-full p-4 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:bg-white outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-1 ml-1">መለያ ቁጥር</label>
+                    <input type="text" id="studentID" placeholder="መለያ ቁጥር..." class="w-full p-4 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-blue-500 focus:bg-white outline-none transition">
+                </div>
+            </div>
+
+            <div id="quizContainer" class="space-y-8">
+                <!-- Questions will be dynamically rendered or kept static for performance -->
+                <!-- Static Q1 for reference, all 19 included -->
+
+                <!-- All 19 Questions Container -->
+                <div id="questions-list" class="space-y-6">
+                    <!-- Questions will be handled by the JS script to avoid repetition in HTML source -->
+                </div>
+            </div>
+
+            <!-- Footer Action -->
+            <div id="final-footer" class="mt-12 p-6 border-t border-gray-100 text-center">
+                <button type="button" onclick="finalizeQuiz()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 px-12 rounded-2xl shadow-xl transform hover:scale-105 transition">
+                    <i class="fas fa-paper-plane mr-2"></i> ፈተናውን አጠናቅቅ
+                </button>
+            </div>
+
+            <!-- Result Box -->
+            <div id="resultBox" class="hidden mt-8 p-10 bg-white rounded-3xl border-4 border-blue-100 text-center shadow-inner">
+                <h2 class="text-3xl font-black text-gray-800 mb-4">የፈተና ውጤትዎ</h2>
+                <div class="inline-block p-6 bg-blue-50 rounded-full mb-6">
+                    <p id="scoreDisplay" class="text-6xl font-black text-blue-700">0 / 19</p>
+                </div>
+                <p id="feedbackText" class="text-xl text-gray-600 mb-8"></p>
+                <div class="flex flex-col md:flex-row gap-4 justify-center">
+                    <button onclick="window.location.reload()" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-10 py-4 rounded-2xl font-bold transition">እንደገና ጀምር</button>
+                    <button onclick="sendResultEmail()" class="bg-green-600 hover:bg-green-700 text-white px-10 py-4 rounded-2xl font-bold shadow-lg transition">ውጤቱን ላክ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const quizData = [
+            { id: 1, q: "የ <span class='math-font'>2፣ 4፣ 6፣ 8...</span> የቁጥር ቅደም ተከተል አጠቃላይ ቀመር የትኛው ነው?", options: { A: "n + 2", B: "2n", C: "2n + 1" }, correct: "B", exp: "ይህ የ 2 ብዜት ነው። n=1 ሲሆን 2(1)=2፣ n=2 ሲሆን 2(2)=4 ስለሚሆን ቀመሩ 2n ነው።" },
+            { id: 2, q: "የ <span class='math-font'>3፣ 5፣ 7፣ 9...</span> ቅደም ተከተል ቀመር <span class='math-font'>2n + 1</span> ቢሆን፣ 10ኛው ቁጥር ስንት ይሆናል?", options: { A: "20", B: "21", C: "19" }, correct: "B", exp: "n=10 ሲሆን፡ (2 x 10) + 1 = 20 + 1 = 21 ይሆናል።" },
+            { id: 3, q: "ቀጣዩን ቅርጽ ለይ/ዪ፡ 🔵, 🔺, 🔵, 🔺, 🔵, ...?", options: { A: "🔵", B: "🔺", C: "🟩" }, correct: "B", exp: "ንድፉ ክበብና ትሪያንግል እየተራረቁ ስለሚመጡ ቀጣዩ ትሪያንግል (🔺) ነው።" },
+            { id: 4, q: "🟩, 🟩, 🟡, 🟩, 🟩, 🟡, ... ቀጣዩ ምንድነው?", options: { A: "🟡", B: "🟩", C: "🔺" }, correct: "B", exp: "ንድፉ (ሁለት አረንጓዴ፣ አንድ ቢጫ) ስለሆነ ከቢጫ ቀጥሎ አረንጓዴ (🟩) ይመጣል።" },
+            { id: 5, q: "⬆️, ➡️, ⬇️, ⬅️, ⬆️, ...?", options: { A: "⬅️", B: "➡️", C: "⬇️" }, correct: "B", exp: "ንድፉ በሰዓት አቅጣጫ የሚዞር በመሆኑ ከላይ ቀጥሎ ወደ ቀኝ (➡️) ይመጣል።" },
+            { id: 6, q: "$ $ # # $ $ # # ? ?", options: { A: "# #", B: "$ $", C: "$ #" }, correct: "B", exp: "ንድፉ ሁለት $ እና ሁለት # በመሆኑ ቀጣዩ $ $ ነው።" },
+            { id: 7, q: "5፣ 10፣ 15፣ 20፣ 25፣ ... የጎደሉት ሁለት ቁጥሮች?", options: { A: "30፣ 35", B: "26፣ 27", C: "35፣ 40" }, correct: "A", exp: "በየ 5 ልዩነት ስለሚጨምር 30 እና 35 ትክክል ናቸው።" },
+            { id: 8, q: "2፣ 4፣ 8፣ 16፣ 32፣ ... ቀጣዩ ቁጥር?", options: { A: "40", B: "64", C: "50" }, correct: "B", exp: "ቁጥሮቹ በ 2 እየተባዙ ስለሚሄዱ 32 x 2 = 64 ይሆናል።" },
+            { id: 9, q: "100፣ 90፣ 80፣ 70፣ ... የጎደሉት ሁለት ቁጥሮች?", options: { A: "60፣ 50", B: "65፣ 60", C: "50፣ 40" }, correct: "A", exp: "በየ 10 ቁጥር እየቀነሰ ስለሚሄድ 60 እና 50 ይሆናሉ።" },
+            { id: 10, q: "11፣ 17፣ 23፣ 29፣ 35፣ ... በስንት ልዩነት ይጨምራል? ቀጣዩስ?", options: { A: "በ 6 ልዩነት፤ 41", B: "በ 5 ልዩነት፤ 40", C: "በ 4 ልዩነት፤ 39" }, correct: "A", exp: "17-11=6 በመሆኑ ልዩነቱ 6 ነው፤ 35+6=41 ይሆናል።" },
+            { id: 11, q: "ረድፍ 1=4፣ ረድፍ 2=8፣ ረድፍ 3=12 አበቦች ቢኖሩ፤ በአራተኛው ረድፍ ስንት ይኖራሉ?", options: { A: "14", B: "16", C: "20" }, correct: "B", exp: "ንድፉ በየረድፉ በ 4 ይጨምራል (4n)፤ 12 + 4 = 16 ይሆናል።" },
+            { id: 12, q: "ሰኞ 5፣ ማክሰኞ 10፣ ረቡዕ 15 ብር፤ ሐሙስ እና አርብ በድምሩ ስንት ብር?", options: { A: "35 ብር", B: "45 ብር", C: "40 ብር" }, correct: "B", exp: "ሐሙስ 20፣ አርብ 25፤ ድምሩ 20 + 25 = 45 ብር ነው።" },
+            { id: 13, q: "አውቶብስ በየ 20 ደቂቃው ይነሳል። 1ኛው 2፡00 ቢነሳ፣ 3ኛው ስንት ሰዓት?", options: { A: "2፡20", B: "2፡40", C: "3፡00" }, correct: "B", exp: "1ኛው 2፡00፣ 2ኛው 2፡20፣ 3ኛው 2፡40 ሰዓት ላይ ይነሳል።" },
+            { id: 14, q: "ፎቅ 1=20 ጡብ፣ ፎቅ 2=18፣ ፎቅ 3=16 ጡብ፤ በአምስተኛው ፎቅ ስንት?", options: { A: "14", B: "12", C: "10" }, correct: "B", exp: "በየፎቁ በ 2 ይቀንሳል። 4ኛው 14፣ 5ኛው 12 ይሆናል።" },
+            { id: 15, q: "1 ውሃ፣ 2 ዳቦ... እያለ ቢቀጥል፤ ከ 4ኛው የዳቦ ቁራጭ ቀጥሎ የሚቀርበው?", options: { A: "1 ውሃ", B: "2 ዳቦ", C: "ምንም" }, correct: "A", exp: "ንድፉ (1 ውሃ፣ 2 ዳቦ) በመሆኑ ሁለቱ ዳቦዎች ሲያልቁ ቀጣዩ ውሃ ነው።" },
+            { id: 16, q: "የ <span class='math-font'>1፣ 3፣ 5፣ 7...</span> የቁጥር ቅደም ተከተል አጠቃላይ ቀመር የትኛው ነው?", options: { A: "2n + 1", B: "2n - 1", C: "n + 2" }, correct: "B", exp: "n=1 ሲሆን 2(1)-1=1፣ n=2 ሲሆን 2(2)-1=3 ስለሚሆን ቀመሩ 2n - 1 ነው።" },
+            { id: 17, q: "የ <span class='math-font'>3፣ 6፣ 9፣ 12...</span> ቅደም ተከተል አጠቃላይ ቀመር ምንድነው?", options: { A: "n + 3", B: "3n", C: "3n + 1" }, correct: "B", exp: "ይህ የ 3 ብዜት ቅደም ተከተል በመሆኑ አጠቃላይ ቀመሩ 3n ነው።" },
+            { id: 18, q: "የአንድ ቅደም ተከተል ቀመር <span class='math-font'>5n - 2</span> ቢሆን፣ 4ኛው ቁጥር ስንት ይሆናል?", options: { A: "18", B: "20", C: "22" }, correct: "A", exp: "n=4 ሲሆን፡ (5 x 4) - 2 = 20 - 2 = 18 ይሆናል።" },
+            { id: 19, q: "የ <span class='math-font'>1፣ 4፣ 9፣ 16...</span> ቅደም ተከተል አጠቃላይ ቀመር የትኛው ነው?", options: { A: "2n", B: "n² (n * n)", C: "n + 3" }, correct: "B", exp: "እነዚህ የቁጥሮች ስኩዌር (Square) ናቸው። 1*1=1፣ 2*2=4፣ 3*3=9... ስለሆነ ቀመሩ n² ነው።" }
+        ];
+
+        let studentScore = 0;
+        let answeredCount = 0;
+
+        function renderQuiz() {
+            const list = document.getElementById('questions-list');
+            quizData.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'question-card p-6 rounded-2xl bg-white border-2 border-gray-100 shadow-sm';
+                card.id = `card-${item.id}`;
+                
+                card.innerHTML = `
+                    <div class="flex justify-between items-start mb-4">
+                        <p class="font-bold text-lg text-gray-800"><span class="text-blue-600">ጥያቄ ${item.id}.</span> ${item.q}</p>
+                        <span id="status-${item.id}" class="hidden px-3 py-1 rounded-full text-xs font-bold uppercase"></span>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="options-${item.id}">
+                        ${Object.entries(item.options).map(([key, val]) => `
+                            <button onclick="handleSelection(${item.id}, '${key}')" 
+                                    id="btn-${item.id}-${key}"
+                                    class="option-label text-left p-4 bg-gray-50 border-2 border-gray-200 rounded-xl font-medium flex items-center space-x-3">
+                                <span class="w-8 h-8 flex items-center justify-center bg-white border border-gray-300 rounded-lg text-blue-600 font-bold">${key}</span>
+                                <span>${val}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div id="exp-${item.id}" class="explanation-box mt-4 p-4 bg-blue-50 border-l-4 border-blue-500 rounded-r-lg">
+                        <p class="text-sm text-blue-900 leading-relaxed">
+                            <i class="fas fa-lightbulb mr-2 text-blue-600"></i>
+                            <strong>ማብራሪያ፡</strong> ${item.exp}
+                        </p>
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        window.handleSelection = function(qId, selectedKey) {
+            const question = quizData.find(q => q.id === qId);
+            const isCorrect = selectedKey === question.correct;
+            const container = document.getElementById(`options-${qId}`);
+            const statusLabel = document.getElementById(`status-${qId}`);
+            const expBox = document.getElementById(`exp-${qId}`);
+            const card = document.getElementById(`card-${qId}`);
+
+            // Increment score if correct
+            if (isCorrect) studentScore++;
+            answeredCount++;
+
+            // Disable all options in this group
+            const buttons = container.querySelectorAll('button');
+            buttons.forEach(btn => {
+                btn.classList.add('disabled');
+                const key = btn.id.split('-').pop();
+                
+                if (key === question.correct) {
+                    btn.classList.add(selectedKey === key ? 'selected-correct' : 'missed-correct');
+                } else if (key === selectedKey) {
+                    btn.classList.add('selected-wrong');
+                }
+            });
+
+            // Show status
+            statusLabel.classList.remove('hidden');
+            if (isCorrect) {
+                statusLabel.textContent = "ትክክል";
+                statusLabel.classList.add('bg-green-100', 'text-green-700');
+                card.classList.add('correct-answer');
+            } else {
+                statusLabel.textContent = "ስህተት";
+                statusLabel.classList.add('bg-red-100', 'text-red-700');
+                card.classList.add('wrong-answer');
+            }
+
+            // Reveal explanation instantly
+            expBox.style.display = 'block';
+        };
+
+        window.finalizeQuiz = function() {
+            const name = document.getElementById('studentName').value.trim();
+            if (!name) {
+                alert("እባክዎን መጀመሪያ ስምዎን ያስገቡ!");
+                document.getElementById('studentName').focus();
+                return;
+            }
+
+            if (answeredCount < quizData.length) {
+                if(!confirm(`ገና ${answeredCount} ጥያቄዎችን ብቻ ነው የመለሱት። ለማቆም እርግጠኛ ነዎት?`)) return;
+            }
+
+            const resultBox = document.getElementById('resultBox');
+            const footer = document.getElementById('final-footer');
+            const scoreDisplay = document.getElementById('scoreDisplay');
+            const feedback = document.getElementById('feedbackText');
+
+            footer.classList.add('hidden');
+            resultBox.classList.remove('hidden');
+            scoreDisplay.textContent = `${studentScore} / ${quizData.length}`;
+
+            const ratio = studentScore / quizData.length;
+            if (ratio === 1) feedback.textContent = "ድንቅ ስራ! ሁሉንም ጥያቄዎች እና ቀመሮች በሚገባ ተረድተሃል።";
+            else if (ratio >= 0.7) feedback.textContent = "በጣም ጥሩ! አብዛኞቹን ጥያቄዎች በትክክል መለሰሃል።";
+            else if (ratio >= 0.5) feedback.textContent = "ጥሩ ሙከራ ነው፣ ግን የቀመሮቹን ማብራሪያዎች በደንብ ደግመህ አንብብ።";
+            else feedback.textContent = "የተሳሳቱባቸውን ጥያቄዎች ማብራሪያ በማጥናት በድጋሚ ሞክር።";
+
+            resultBox.scrollIntoView({ behavior: 'smooth' });
+        };
+
+        window.sendResultEmail = function() {
+            const name = document.getElementById('studentName').value;
+            const id = document.getElementById('studentID').value;
+            const email = "mesayferedegn2@gmail.com";
+            const subject = encodeURIComponent(`ፈጣን የንድፍ ፈተና ውጤት: ${name}`);
+            const body = encodeURIComponent(`ተማሪ: ${name}\nመለያ: ${id}\nውጤት: ${studentScore} / ${quizData.length}`);
+            window.location.href = `mailto:${email}?subject=${subject}&body=${body}`;
+        };
+
+        // Initialize
+        window.onload = renderQuiz;
+    </script>
+</body>
+</html>
